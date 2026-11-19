@@ -4,13 +4,15 @@ python vcs.py init
 Проверяем структуру .myvcs/
 tree .myvcs /F
 
-Проверяем файл HEAD (путь к файлу, в котором лежит хеш последнего коммита ветки main)
+Проверяем файл HEAD (указывает на ветку main)
 type .myvcs\HEAD
 
 Проверяем индекс (должен быть пустой)
 type .myvcs\index
 
 Создаём файл main.py
+Set-Content main.py 'print("Hello")' -Encoding utf8
+Add-Content main.py 'x = 5' -Encoding utf8
 
 Добавляем файл в индекс
 python vcs.py add main.py
@@ -33,7 +35,10 @@ type .myvcs\refs\heads\main
 Проверяем, что индекс очистился
 type .myvcs\index
 
-Изменяем файл main.py 
+Изменяем файл main.py (добавляем строку между имеющимися)
+Set-Content main.py 'print("Hello")' -Encoding utf8
+Add-Content main.py 'print("i am John")' -Encoding utf8
+Add-Content main.py 'x = 5' -Encoding utf8
 
 Добавляем изменённый файл
 python vcs.py add main.py
@@ -44,8 +49,78 @@ python vcs.py commit -m "Второй коммит"
 Проверяем, что ветка обновилась (в файле лежит хеш второго коммита)
 type .myvcs\refs\heads\main
 
-Показываем все объекты в репозитории 
+Показываем все объекты в репозитории
 python vcs.py inspect
 
-Сравниваем два коммита
-python vcs.py diff 
+Смотрим историю коммитов (новые сверху, у последнего пометка HEAD)
+python vcs.py log
+
+Сравниваем два коммита (можно хеши из log, их начало или HEAD~N)
+python vcs.py diff HEAD~1 HEAD
+
+Сравниваем два файла (создаём old.py со старой версией и сравниваем с main.py)
+Set-Content old.py 'print("Hello")' -Encoding utf8
+python vcs.py diff old.py main.py
+del old.py
+
+
+Откат и сброс
+Подготовка: делаем третий коммит (меняем main.py, добавляем utils.py)
+Set-Content main.py 'print("Hello")' -Encoding utf8
+Add-Content main.py 'print("i am John")' -Encoding utf8
+Add-Content main.py 'x = 10' -Encoding utf8
+Set-Content utils.py 'def f(): pass' -Encoding utf8
+python vcs.py add main.py utils.py
+python vcs.py commit -m "Третий коммит"
+
+Проверяем историю
+python vcs.py log
+Ожидаем: три коммита, HEAD на третьем
+
+
+Мягкий откат
+Двигает только HEAD. Файлы, индекс и коммиты не трогаются.
+
+Откатываемся на коммит назад
+python vcs.py rollback HEAD~1
+
+python vcs.py log
+Ожидаем: HEAD на втором коммите (третий не удалён, просто не показан)
+
+type main.py
+dir
+Ожидаем: файлы как были: в main.py x = 10, utils.py на месте
+
+type .myvcs\ORIG_HEAD
+Ожидаем: хеш третьего коммита, к нему можно вернуться
+
+Возвращаемся на третий коммит
+python vcs.py rollback ORIG_HEAD
+
+
+Жёсткий откат
+Возвращает файлы к версии коммита, изменённые файлы кладёт в индекс.
+
+python vcs.py rollback HEAD~1 --hard
+
+dir
+type main.py
+Ожидаем: utils.py удалён (его не было во втором коммите), в main.py снова x = 5
+
+type .myvcs\index
+Ожидаем: в индексе main.py
+
+Возвращаемся на третий коммит, файлы тоже вернутся
+python vcs.py rollback ORIG_HEAD --hard
+
+
+Сброс
+Удаляет новые коммиты безвозвратно. Файлы не меняет.
+
+python vcs.py reset HEAD~1
+
+python vcs.py log
+Ожидаем: остались два коммита
+
+python vcs.py inspect
+Ожидаем: объектов стало меньше (объекты третьего коммита удалены)

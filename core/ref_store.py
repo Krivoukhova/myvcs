@@ -65,3 +65,21 @@ class RefStore:
         branch_file = os.path.join(self.refs_dir, branch)
         with open(branch_file, "w", encoding="utf-8") as f:
             f.write(commit_sha1)
+
+    def get_orig_head(self):
+        """Возвращает хеш вершины до последнего отката или None."""
+        path = os.path.join(os.path.dirname(self.head_file), "ORIG_HEAD")
+        if not os.path.exists(path):
+            return None
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read().strip()
+
+    def set_orig_head(self, sha1):
+        """Запоминает вершину перед откатом."""
+        path = os.path.join(os.path.dirname(self.head_file), "ORIG_HEAD")
+        if sha1 is None:
+            if os.path.exists(path):
+                os.remove(path)
+            return
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(sha1)

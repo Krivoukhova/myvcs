@@ -10,6 +10,21 @@ class FileIO:
         """
         pass
 
+    @staticmethod
+    def decode(data):
+        """
+        Декодирует байты в текст. Понимает UTF-8, UTF-8 с BOM и UTF-16
+        (так PowerShell сохраняет файлы после echo > file).
+        """
+        if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+            return data.decode("utf-16", errors="replace")
+        return data.decode("utf-8-sig", errors="replace")
+
+    @staticmethod
+    def split_lines(text):
+        """Возвращает непустые строки текста без символов конца строки."""
+        return [line.rstrip() for line in text.splitlines() if line.strip()]
+
     def read_lines(self, path):
         """
         Читает текстовый файл и возвращает список непустых строк.
@@ -21,8 +36,8 @@ class FileIO:
         if path is None:
             raise ValueError("Путь к файлу не может быть None")
 
-        with open(path, "r", encoding="utf-8") as f:
-            return [line.rstrip() for line in f if line.strip() != ""]
+        with open(path, "rb") as f:
+            return self.split_lines(self.decode(f.read()))
 
     def write_lines(self, path, lines):
         """

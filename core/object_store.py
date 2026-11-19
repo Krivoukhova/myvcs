@@ -2,6 +2,8 @@ import os
 import zlib
 import hashlib
 
+from core.errors import VCSError
+
 class ObjectStore:
     """
     Хранилище объектов.
@@ -64,7 +66,7 @@ class ObjectStore:
         obj_path = os.path.join(self.objects_dir, sha1[:2], sha1[2:])
 
         if not os.path.exists(obj_path):
-            raise FileNotFoundError(f"Объект {sha1} не найден")
+            raise VCSError(f"Объект {sha1} не найден")
 
         with open(obj_path, "rb") as f:
             full_data = zlib.decompress(f.read())
@@ -87,3 +89,28 @@ class ObjectStore:
 
         obj_path = os.path.join(self.objects_dir, sha1[:2], sha1[2:])
         return os.path.exists(obj_path)
+
+    def delete(self, sha1):
+        """Удаляет объект. Возвращает True, если он существовал."""
+        path = os.path.join(self.objects_dir, sha1[:2], sha1[2:])
+        if not os.path.exists(path):
+            return False
+        os.remove(path)
+        return True
+
+    def find_by_prefix(self, prefix):
+        """Возвращает полные хеши объектов, начинающиеся с prefix."""
+        folder = os.path.join(self.objects_dir, prefix[:2])
+        if not os.path.isdir(folder):
+            return []
+        return [prefix[:2] + n for n in os.listdir(folder)
+                if (prefix[:2] + n).startswith(prefix)]
+
+    def list_objects(self):
+        """Возвращает [(хеш, тип, размер)] для всех объектов."""
+        result = []
+        for folder in sorted(os.listdir(self.objects_dir)):
+            for name in sorted(os.listdir(os.path.join(self.objects_dir, folder))):
+                obj_type, data = self.load(folder + name)
+                result.append((folder + name, obj_type, len(data)))
+        return result

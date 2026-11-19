@@ -10,15 +10,14 @@ dist/
 .pytest_cache/
 .mypy_cache/
 
-# служебный каталог
+# СЃР»СѓР¶РµР±РЅС‹Р№ РєР°С‚Р°Р»РѕРі
 .myvcs/
 
-.vs/
-
 # IDE
+.vs/
 .idea/
 .vscode/
 
-# ОС
+# РћРЎ
 .DS_Store
 Thumbs.db
