@@ -65,12 +65,12 @@ del old.py
 
 
 Откат и сброс
-Подготовка: делаем третий коммит (меняем main.py, добавляем utils.py)
+Подготовка: делаем третий коммит (меняем main.py, добавляем helpers.py)
 Set-Content main.py 'print("Hello")' -Encoding utf8
 Add-Content main.py 'print("i am John")' -Encoding utf8
 Add-Content main.py 'x = 10' -Encoding utf8
-Set-Content utils.py 'def f(): pass' -Encoding utf8
-python vcs.py add main.py utils.py
+Set-Content helpers.py 'def f(): pass' -Encoding utf8
+python vcs.py add main.py helpers.py
 python vcs.py commit -m "Третий коммит"
 
 Проверяем историю
@@ -89,7 +89,7 @@ python vcs.py log
 
 type main.py
 dir
-Ожидаем: файлы как были: в main.py x = 10, utils.py на месте
+Ожидаем: файлы как были: в main.py x = 10, helpers.py на месте
 
 type .myvcs\ORIG_HEAD
 Ожидаем: хеш третьего коммита, к нему можно вернуться
@@ -105,7 +105,7 @@ python vcs.py rollback HEAD~1 --hard
 
 dir
 type main.py
-Ожидаем: utils.py удалён (его не было во втором коммите), в main.py снова x = 5
+Ожидаем: helpers.py удалён (его не было во втором коммите), в main.py снова x = 5
 
 type .myvcs\index
 Ожидаем: в индексе main.py
@@ -125,56 +125,93 @@ python vcs.py log
 python vcs.py inspect
 Ожидаем: объектов стало меньше (объекты третьего коммита удалены)
 
+Коммит по имени
+Коммит можно указать по имени (тексту после -m), не обязательно по хешу.
+
+python vcs.py log
+Ожидаем: у каждого коммита видно имя, например "Второй коммит"
+
+python vcs.py diff "Первый коммит" "Второй коммит"
+Ожидаем: различия между двумя коммитами
+
+python vcs.py rollback "Второй коммит"
+python vcs.py log
+Ожидаем: HEAD стоит на коммите "Второй коммит"
+
+python vcs.py rollback ORIG_HEAD
+Ожидаем: вернулись на прежний коммит
+
+Если коммитов с одним именем несколько, будет ошибка со списком хешей, тогда укажите хеш
+
 
 Ветки
-В коммит попадают только файлы из индекса, поэтому при каждом коммите добавляем все нужные файлы.
-
-Подготовка: фиксируем текущие файлы
-python vcs.py add main.py utils.py
+Подготовка
+Фиксируем текущие файлы, чтобы папка совпадала с веткой main
+python vcs.py add main.py helpers.py
 python vcs.py commit -m "Коммит перед ветками"
 
-Создаём ветку (переключения не происходит)
+
+Создание ветки
+Показываем список веток
+python vcs.py branch
+Ожидаем: * main (звёздочка отмечает текущую ветку)
+
+Создаём ветку feature
 python vcs.py branch feature
 python vcs.py branch
-Ожидаем: feature и * main
+Ожидаем: feature и * main (мы всё ещё на main, новая ветка стоит на том же коммите)
 
-Переключаемся на неё
+
+Переключение
+Переходим на ветку feature
 python vcs.py checkout feature
 type .myvcs\HEAD
-Ожидаем: ref: refs/heads/feature
+Ожидаем: ref: refs/heads/feature (HEAD теперь указывает на feature)
 
-Работаем в feature
-Set-Content feature.py 'def g(): pass' -Encoding utf8
-python vcs.py add main.py utils.py feature.py
+Работаем в feature: создайте файл feature.py с любым текстом
+python vcs.py add main.py helpers.py feature.py
 python vcs.py commit -m "Коммит в feature"
+python vcs.py log
+Ожидаем: сверху коммит "Коммит в feature" с пометкой HEAD
 
 Возвращаемся на main
 python vcs.py checkout main
 dir
-Ожидаем: feature.py удалён, main осталась на прежнем коммите
+Ожидаем: файла feature.py нет, потому что в main его никогда не было
+Если снова выполнить checkout feature, feature.py вернётся
 
-Переключение при непустом индексе
-Add-Content main.py 'y = 1' -Encoding utf8
+
+Защита от потери изменений
+Допишите любую строку в main.py и добавьте его в индекс
 python vcs.py add main.py
 python vcs.py checkout feature
-Ожидаем: ошибка, в индексе есть файлы, нужно сделать commit
+Ожидаем: ошибка, в индексе есть файлы, сначала нужно сделать commit
 
-python vcs.py add utils.py
+python vcs.py add helpers.py
 python vcs.py commit -m "Коммит в main"
 
-Удаление ветки (нельзя удалить ту, на которой стоим)
+Удаление ветки
 python vcs.py checkout feature
 python vcs.py branch -d feature
-Ожидаем: ошибка, вы сейчас на этой ветке
+Ожидаем: ошибка, вы сейчас на этой ветке, сначала переключитесь на другую
 
+Переключаемся и удаляем
 python vcs.py checkout main
 python vcs.py branch -d feature
 python vcs.py branch
 Ожидаем: осталась только * main
+Удаляется только имя ветки, сами коммиты остаются в хранилище
 
-Создать ветку и сразу переключиться
+
+Создание и переключение одной командой
 python vcs.py checkout -b fix
+python vcs.py branch
+Ожидаем: * fix (ветка создана, мы на ней)
+python vcs.py checkout main
+python vcs.py branch -d fix
+
 
 Справка по командам
 python vcs.py branch -h
 python vcs.py checkout -h
+Ожидаем: описание команды и примеры использования
