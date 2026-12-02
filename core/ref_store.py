@@ -83,3 +83,65 @@ class RefStore:
             return
         with open(path, "w", encoding="utf-8") as f:
             f.write(sha1)
+
+
+    def list_branches(self):
+        """
+        Возвращает имена всех веток по алфавиту.
+        Текущая ветка включается всегда, даже если в ней ещё нет коммитов
+        (файл ветки появляется только после первого коммита).
+        Returns:
+            list[str]: имена веток
+        """
+        names = set()
+        if os.path.isdir(self.refs_dir):
+            names = {n for n in os.listdir(self.refs_dir)
+                     if os.path.isfile(os.path.join(self.refs_dir, n))}
+        names.add(self.get_current_branch())
+        return sorted(names)
+
+    def branch_exists(self, branch):
+        """
+        Проверяет, существует ли ветка.
+        Args:
+            branch (str): имя ветки
+        Returns:
+            bool: True, если ветка существует
+        """
+        return branch in self.list_branches()
+
+    def create_branch(self, branch, commit_sha1):
+        """
+        Создаёт ветку, указывающую на коммит. Проверок не делает —
+        их выполняет BranchManager.
+        Args:
+            branch (str): имя новой ветки
+            commit_sha1 (str): хеш коммита, с которого стартует ветка
+        Returns:
+            None
+        """
+        self.update_branch(branch, commit_sha1)
+
+    def delete_branch(self, branch):
+        """
+        Удаляет файл ветки. Сами коммиты и объекты остаются в хранилище.
+        Args:
+            branch (str): имя ветки
+        Returns:
+            None
+        """
+        path = os.path.join(self.refs_dir, branch)
+        if os.path.exists(path):
+            os.remove(path)
+
+    def set_current_branch(self, branch):
+        """
+        Переключает HEAD на ветку (только записывает HEAD, файлы проекта
+        не трогает).
+        Args:
+            branch (str): имя ветки
+        Returns:
+            None
+        """
+        with open(self.head_file, "w", encoding="utf-8") as f:
+            f.write(f"ref: refs/heads/{branch}")

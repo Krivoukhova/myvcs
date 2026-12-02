@@ -39,14 +39,7 @@ class RollbackManager:
         removed = sorted(p for p in old_tree if p not in new_tree)
 
         if mode == "hard":
-            for path in changed:
-                full = os.path.join(repo.root, path)
-                os.makedirs(os.path.dirname(full) or ".", exist_ok=True)
-                with open(full, "wb") as f:
-                    f.write(repo.objects.load(new_tree[path])[1])
-            for path in removed:
-                if os.path.exists(os.path.join(repo.root, path)):
-                    os.remove(os.path.join(repo.root, path))
+            self.restore_files(old_tree, new_tree)
             repo.index.clear()
             for path in changed:
                 repo.index.add(path, new_tree[path])
@@ -56,10 +49,36 @@ class RollbackManager:
             repo.refs.update_branch(repo.refs.get_current_branch(), new)
         return {"old": old, "new": new, "changed": changed, "removed": removed}
 
+    def restore_files(self, old_tree, new_tree):
+        """
+        Приводит файлы проекта от версии old_tree к версии new_tree: изменившиеся
+        записывает из хранилища, лишние удаляет. HEAD и индекс не трогает.
+        Используется и жёстким откатом, и переключением веток (checkout).
+        Args:
+            old_tree (dict): {путь: хеш blob} текущей версии
+            new_tree (dict): {путь: хеш blob} целевой версии
+        Returns:
+            tuple: (changed, removed) — списки записанных и удалённых файлов
+        """
+        repo = self.repo
+        changed = sorted(p for p in new_tree if old_tree.get(p) != new_tree[p])
+        removed = sorted(p for p in old_tree if p not in new_tree)
+        for path in changed:
+            full = os.path.join(repo.root, path)
+            os.makedirs(os.path.dirname(full) or ".", exist_ok=True)
+            with open(full, "wb") as f:
+                f.write(repo.objects.load(new_tree[path])[1])
+        for path in removed:
+            full = os.path.join(repo.root, path)
+            if os.path.exists(full):
+                os.remove(full)
+        return changed, removed
+
     def reset(self, ref):
         """
         Ставит ветку на коммит ref и удаляет все более новые коммиты и
-        объекты, нужные только им. Файлы не меняются, индекс очищается.
+        объекты, нужные только им. Коммиты, достижимые из других веток,
+        не удаляются. Файлы не меняются, индекс очищается.
         Returns:
             dict: new, deleted_commits (список), deleted_objects (число)
         """
@@ -83,6 +102,15 @@ class RollbackManager:
             commits += [c for c in history.walk(start) if c not in kept and c not in commits]
             objects |= history.collect_objects(start)
         objects -= history.collect_objects(target)
+
+        # коммиты и объекты других веток удалять нельзя
+        current = repo.refs.get_current_branch()
+        for name in repo.refs.list_branches():
+            tip = repo.refs.get_branch_commit(name) if name != current else None
+            if tip and repo.objects.exists(tip):
+                protected = history.collect_objects(tip)
+                objects -= protected
+                commits = [c for c in commits if c not in protected]
 
         repo.refs.update_branch(repo.refs.get_current_branch(), target)
         repo.refs.set_orig_head(None)

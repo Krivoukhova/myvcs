@@ -124,3 +124,57 @@ python vcs.py log
 
 python vcs.py inspect
 Ожидаем: объектов стало меньше (объекты третьего коммита удалены)
+
+
+Ветки
+В коммит попадают только файлы из индекса, поэтому при каждом коммите добавляем все нужные файлы.
+
+Подготовка: фиксируем текущие файлы
+python vcs.py add main.py utils.py
+python vcs.py commit -m "Коммит перед ветками"
+
+Создаём ветку (переключения не происходит)
+python vcs.py branch feature
+python vcs.py branch
+Ожидаем: feature и * main
+
+Переключаемся на неё
+python vcs.py checkout feature
+type .myvcs\HEAD
+Ожидаем: ref: refs/heads/feature
+
+Работаем в feature
+Set-Content feature.py 'def g(): pass' -Encoding utf8
+python vcs.py add main.py utils.py feature.py
+python vcs.py commit -m "Коммит в feature"
+
+Возвращаемся на main
+python vcs.py checkout main
+dir
+Ожидаем: feature.py удалён, main осталась на прежнем коммите
+
+Переключение при непустом индексе
+Add-Content main.py 'y = 1' -Encoding utf8
+python vcs.py add main.py
+python vcs.py checkout feature
+Ожидаем: ошибка, в индексе есть файлы, нужно сделать commit
+
+python vcs.py add utils.py
+python vcs.py commit -m "Коммит в main"
+
+Удаление ветки (нельзя удалить ту, на которой стоим)
+python vcs.py checkout feature
+python vcs.py branch -d feature
+Ожидаем: ошибка, вы сейчас на этой ветке
+
+python vcs.py checkout main
+python vcs.py branch -d feature
+python vcs.py branch
+Ожидаем: осталась только * main
+
+Создать ветку и сразу переключиться
+python vcs.py checkout -b fix
+
+Справка по командам
+python vcs.py branch -h
+python vcs.py checkout -h

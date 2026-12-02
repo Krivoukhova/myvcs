@@ -1,19 +1,8 @@
-import argparse
 import sys
 
 from cli.commands import ALL_COMMANDS
+from cli.parser import build_parser
 from core.errors import VCSError
-
-
-def build_parser():
-    """Строит парсер аргументов из списка команд."""
-    parser = argparse.ArgumentParser(prog="vcs.py", description="MyVCS")
-    subparsers = parser.add_subparsers(dest="command")
-    for command in ALL_COMMANDS:
-        sub = subparsers.add_parser(command.name, help=command.help)
-        command.configure(sub)
-        sub.set_defaults(handler=command)
-    return parser
 
 
 def main(argv=None):
@@ -23,7 +12,7 @@ def main(argv=None):
     Returns:
         int: код возврата процесса
     """
-    parser = build_parser()
+    parser = build_parser(ALL_COMMANDS)
     args = parser.parse_args(argv)
     if not hasattr(args, "handler"):
         parser.print_help()

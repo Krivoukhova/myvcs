@@ -1,5 +1,6 @@
 import os
 
+from core.branch_manager import BranchManager
 from core.commit_manager import CommitManager
 from core.diff_service import DiffService
 from core.errors import VCSError
@@ -63,5 +64,6 @@ class Repository:
 
         self.commits = CommitManager(self.objects, self.index, self.refs)
         self.history = History(self.objects, self.commits, self.refs)
+        self.branches = BranchManager(self)
         self.rollbacks = RollbackManager(self)
         self.diffs = DiffService(self)
